@@ -59,9 +59,46 @@ namespace NUnit.Framework.Tests.Constraints
 
             var ex = Assert.Throws<AssertionException>(() => Assert.That(actual, Is.EqualTo(expected)));
             Assert.That(ex?.Message, Does.Contain(
-                $"  Expected is {MsgUtils.GetTypeRepresentation(expected)}, actual is {MsgUtils.GetTypeRepresentation(actual)}" + Environment.NewLine +
+                "  Expected and actual are both <IEnumerable<System.Int32>>" + Environment.NewLine +
                 "  Values differ at index [2]" + Environment.NewLine +
                 "  Missing:  < 3, ... >"));
+        }
+
+        [TestCaseSource(nameof(HiddenIteratorData))]
+        public void FailureShowsIteratorTypesAsEnumerable(IEnumerable actual)
+        {
+            var ex = Assert.Throws<AssertionException>(() => Assert.That(actual, Is.EqualTo(new[] { "a" })));
+
+            Assert.That(ex?.Message, Does.Contain(
+                "  Expected is <System.String[1]>, actual is <IEnumerable<System.String>>" + Environment.NewLine));
+        }
+
+        private static IEnumerable<TestCaseData> HiddenIteratorData()
+        {
+            var list = new List<string> { "x" };
+            yield return new TestCaseData(list.Where(s => s == "y")).SetArgDisplayNames("Where");
+            yield return new TestCaseData(list.Select(s => s)).SetArgDisplayNames("Select");
+            yield return new TestCaseData(list.OrderBy(s => s)).SetArgDisplayNames("OrderBy");
+            yield return new TestCaseData(YieldOne()).SetArgDisplayNames("YieldReturn");
+        }
+
+        private static IEnumerable<string> YieldOne()
+        {
+            yield return "x";
+        }
+
+        [Test]
+        public void FailureKeepsTheNameOfANonPublicUserCollection()
+        {
+            var actual = new PrivateList { "x" };
+
+            var ex = Assert.Throws<AssertionException>(() => Assert.That(actual, Is.EqualTo(new[] { "a" })));
+
+            Assert.That(ex?.Message, Does.Contain($"actual is <{typeof(PrivateList)}> with 1 elements"));
+        }
+
+        private sealed class PrivateList : List<string>
+        {
         }
 
         [Test]
